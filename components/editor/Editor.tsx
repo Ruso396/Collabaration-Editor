@@ -92,7 +92,7 @@ await db.syncQueue.add({
       if (!isSame) {
         isLocalChangeRef.current = true;
         
-        let chain = editor.chain().setContent(initialContent, false);
+        let chain = editor.chain().setContent(initialContent);
         if (!readOnly) {
           chain = chain.focus('end');
         }
