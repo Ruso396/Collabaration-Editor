@@ -1,0 +1,77 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  password      String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  documents     Document[]     @relation("Owner")
+  collaborators Collaborator[]
+  syncQueue     SyncQueue[]
+}
+
+model Document {
+  id            String    @id @default(cuid())
+  title         String    @default("Untitled Document")
+  content       String?   @db.Text
+  version       Int       @default(1)
+  ownerId       String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  owner         User             @relation("Owner", fields: [ownerId], references: [id], onDelete: Cascade)
+  collaborators Collaborator[]
+  versions      DocumentVersion[]
+  syncQueue     SyncQueue[]
+}
+
+enum Role {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+model Collaborator {
+  id         String   @id @default(cuid())
+  documentId String
+  userId     String
+  role       Role
+  createdAt  DateTime @default(now())
+
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, userId])
+}
+
+model DocumentVersion {
+  id            String   @id @default(cuid())
+  documentId    String
+  content       String   @db.Text
+  version       Int
+  createdAt     DateTime @default(now())
+
+  document      Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+}
+
+model SyncQueue {
+  id            String   @id @default(cuid())
+  documentId    String
+  userId        String
+  operation     String   @db.Text // JSON string of the operation
+  version       Int
+  createdAt     DateTime @default(now())
+
+  document      Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
