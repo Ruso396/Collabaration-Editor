@@ -71,21 +71,40 @@ await db.syncQueue.add({
       timestamp,
       synced: false
     });
-  }, [documentId]);
+  }, [documentId, initialVersion]);
 
+  // This master effect synchronizes all incoming props with the editor's state.
   useEffect(() => {
-    const initFromLocal = async () => {
-      if (!documentId || typeof documentId !== "string") return;
-      console.log("documentId for db.documents.get (initFromLocal):", documentId, "TYPE:", typeof documentId);
-      const localDoc = await db.documents.get(documentId);
-      if (localDoc && editor && !initialContent) {
+    if (!editor) {
+      return;
+    }
+
+    // Sync version
+    setCurrentVersion(initialVersion);
+
+    // Sync editability
+    editor.setEditable(!readOnly);
+
+    // Sync content
+    if (initialContent !== undefined) {
+      const isSame = editor.getHTML() === initialContent;
+
+      if (!isSame) {
         isLocalChangeRef.current = true;
-        editor.commands.setContent(localDoc.content);
+        
+        let chain = editor.chain().setContent(initialContent, false);
+        if (!readOnly) {
+          chain = chain.focus('end');
+        }
+        chain.run();
+
         isLocalChangeRef.current = false;
+      } else if (!readOnly && !editor.isFocused) {
+        // If content is the same but editor is not focused, focus it.
+        editor.commands.focus('end');
       }
-    };
-    initFromLocal();
-  }, [documentId, editor, initialContent]);
+    }
+  }, [initialContent, initialVersion, readOnly, editor]);
 
   useEffect(() => {
     if (!editor) return;

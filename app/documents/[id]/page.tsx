@@ -84,19 +84,28 @@ export default function DocumentPage() {
             const role = isOwner ? "OWNER" : userCollaborator?.role || "VIEWER";
             setUserRole(role);
 
-            // 3. Update IndexedDB with the latest version
-            const offlineDoc: OfflineDocument = {
-              id: serverDocument.id,
-              title: serverDocument.title,
-              content: serverDocument.content || "",
-              updatedAt: new Date(serverDocument.updatedAt).getTime(),
-              version: serverDocument.version,
-            };
-            await db.documents.put(offlineDoc);
-
-            // 4. Update the state with the fresh document
-            setDocument(offlineDoc);
-
+            // 3. Reconcile server and local data
+            if (
+              !localDocument ||
+              serverDocument.version > localDocument.version
+            ) {
+              const offlineDoc: OfflineDocument = {
+                id: serverDocument.id,
+                title: serverDocument.title,
+                content: serverDocument.content || "",
+                updatedAt: new Date(serverDocument.updatedAt).getTime(),
+                version: serverDocument.version,
+              };
+              await db.documents.put(offlineDoc);
+              setDocument(offlineDoc);
+            } else {
+              // Local document is newer or same version, keep it but update title if needed
+              if (localDocument.title !== serverDocument.title) {
+                  const updatedLocalDoc = { ...localDocument, title: serverDocument.title };
+                  await db.documents.put(updatedLocalDoc);
+                  setDocument(updatedLocalDoc);
+              }
+            }
           } catch (e) {
             console.warn("Failed to fetch from server, might be offline.", e);
             if (!localDocument) {
