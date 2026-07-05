@@ -8,8 +8,22 @@ import { VersionHistory } from "@/components/editor/VersionHistory";
 import { db, OfflineDocument } from "@/lib/store/db";
 import { Role } from "@prisma/client";
 
-export default function DocumentPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+import { useParams } from "next/navigation";
+
+export default function DocumentPage() {
+  const params = useParams();
+
+  const id = Array.isArray(params.id)
+    ? params.id[0]
+    : (params.id as string);
+
+  if (!id) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        Loading...
+      </div>
+    );
+  }
   const router = useRouter();
   const { data: session, status } = useSession({
     required: true,
@@ -30,6 +44,7 @@ export default function DocumentPage({ params }: { params: { id: string } }) {
       try {
         setLoading(true);
 
+        console.log("ID:", id, "TYPE:", typeof id);
         // 1. Try to load from IndexedDB
         const localDocument = await db.documents.get(id);
 

@@ -47,19 +47,26 @@ export function Editor({ initialContent, documentId, readOnly = false, initialVe
   const handleAutosave = useCallback(async (content: string) => {
     setPendingChanges(true);
     const timestamp = Date.now();
-    
- const existingDoc = await db.documents.get(documentId);
 
+    if (!documentId || typeof documentId !== "string") {
+      console.error("Invalid documentId", documentId);
+      return;
+    }
+    console.log("documentId for db.documents.get:", documentId, "TYPE:", typeof documentId);
+    const existingDoc = await db.documents.get(documentId);
+
+console.log("documentId for db.documents.put:", documentId, "TYPE:", typeof documentId);
 await db.documents.put({
-  id: documentId,
-  title: existingDoc?.title ?? "Document",
-  content,
-  updatedAt: timestamp,
-  version: existingDoc?.version ? existingDoc.version + 1 : initialVersion,
+id: documentId,
+title: existingDoc?.title ?? "Document",
+content,
+updatedAt: timestamp,
+version: existingDoc?.version ? existingDoc.version + 1 : initialVersion,
 });
 
-    await db.syncQueue.add({
-      documentId,
+console.log("documentId for db.syncQueue.add:", documentId, "TYPE:", typeof documentId);
+await db.syncQueue.add({
+  documentId,
       operation: JSON.stringify({ content, timestamp }),
       timestamp,
       synced: false
@@ -68,6 +75,8 @@ await db.documents.put({
 
   useEffect(() => {
     const initFromLocal = async () => {
+      if (!documentId || typeof documentId !== "string") return;
+      console.log("documentId for db.documents.get (initFromLocal):", documentId, "TYPE:", typeof documentId);
       const localDoc = await db.documents.get(documentId);
       if (localDoc && editor && !initialContent) {
         isLocalChangeRef.current = true;
@@ -84,12 +93,15 @@ await db.documents.put({
     const interval = setInterval(async () => {
       if (!isOnline) return;
 
+      console.log("documentId for db.syncQueue.where:", documentId, "TYPE:", typeof documentId);
       const pendingOps = await db.syncQueue.where({ documentId, synced: false }).toArray();
       
       if (pendingOps.length > 0) {
         setIsSyncing(true);
         try {
           const ops = pendingOps.map(op => JSON.parse(op.operation));
+          if (!documentId) return;
+          console.log("documentId for fetch /api/documents/.../sync (post):", documentId, "TYPE:", typeof documentId);
           const res = await fetch(`/api/documents/${documentId}/sync`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -100,6 +112,7 @@ await db.documents.put({
             const data = await res.json();
             setCurrentVersion(data.version || currentVersion);
             for (const op of pendingOps) {
+              console.log("documentId during db.syncQueue.update loop:", documentId, "TYPE:", typeof documentId);
               await db.syncQueue.update(op.id!, { synced: true });
             }
             setPendingChanges(false);
@@ -111,6 +124,8 @@ await db.documents.put({
         }
       }
       
+      if (!documentId) return;
+      console.log("documentId for fetch /api/documents/.../sync (get):", documentId, "TYPE:", typeof documentId);
       const res = await fetch(`/api/documents/${documentId}/sync?version=${currentVersion}`);
       if (res.ok) {
         const data = await res.json();
@@ -142,6 +157,8 @@ await db.documents.put({
   useEffect(() => {
     const interval = setInterval(async () => {
       if (!isOnline) return;
+      if (!documentId) return;
+      console.log("documentId for fetch /api/documents/.../presence (get):", documentId, "TYPE:", typeof documentId);
       try {
         const res = await fetch(`/api/documents/${documentId}/presence`);
         if (res.ok) {
@@ -157,6 +174,8 @@ await db.documents.put({
 
   useEffect(() => {
     if (isOnline && documentId) {
+      if (!documentId) return;
+      console.log("documentId for fetch /api/documents/.../presence (post):", documentId, "TYPE:", typeof documentId);
       fetch(`/api/documents/${documentId}/presence`, { method: "POST" }).catch(() => {});
     }
   }, [documentId, isOnline]);
